@@ -2,13 +2,13 @@
 
 [pstack](https://github.com/cursor/plugins/tree/main/pstack), Lauren Tan's (poteto) engineering workflow for Cursor, rewritten to run in [T3 Code](https://github.com/pingdotgg/t3code) on [Orchestrator V2](https://github.com/pingdotgg/t3code/tree/main/docs/orchestration-v2).
 
-T3 Code drives Claude Code, Codex, Cursor, and OpenCode from one app, and its `t3-code` MCP server lets any agent delegate a task to any of their models. p3stack uses that for pstack's multi-model work. The default review panels seat Claude Opus, GPT, and Grok, one model from each of three labs, and code goes to Grok with GPT as the fallback.
+T3 Code drives Claude Code, Codex, Cursor, OpenCode, and Antigravity from one app, and its `t3-code` MCP server lets any agent delegate a task to any of their models. p3stack uses that for pstack's multi-model work. The default review panels seat Claude Opus, GPT, and Grok, one model from each of three labs, and code goes to Grok with GPT as the fallback.
 
 The plugin's own [README](./p3stack/README.md) and [guide](./p3stack/docs/guide/README.md) cover the skills.
 
 ## Install
 
-T3 Code doesn't install plugins itself. T3 Code runs Claude Code, Codex, Cursor, and OpenCode, and each of them loads plugins from its own folder on your machine. So install p3stack from a terminal, once for each of those tools you use in T3 Code. Threads you start or resume afterward pick it up.
+T3 Code doesn't install plugins itself. T3 Code runs Claude Code, Codex, Cursor, OpenCode, and Antigravity, and each of them loads plugins from its own folder on your machine. So install p3stack from a terminal, once for each of those tools you use in T3 Code. Threads you start or resume afterward pick it up.
 
 You get two plugins: `p3stack`, the skills and agents, and `p3stack-team-kit`, which carries `deslop`, `control-ui`, and `control-cli`.
 
@@ -25,7 +25,7 @@ To use it without installing the CLI, run `npx p3stack` instead. Every `p3stack`
 
 <img src="./assets/p3stack%20cli.png" alt="p3stack asking which of Claude Code, Codex, Cursor, and OpenCode to install into" width="588">
 
-Finds which of Claude Code, Codex, Cursor, and OpenCode you have and asks which ones to set up. Use arrow keys and space to pick, then enter. To skip the question, pass `--all` or name the tools, as in `p3stack --tools claude,codex`. Needs Node 22 or newer and bash.
+Finds which of Claude Code, Codex, Cursor, OpenCode, and Antigravity you have and asks which ones to set up. Use arrow keys and space to pick, then enter. To skip the question, pass `--all` or name the tools, as in `p3stack --tools claude,codex`. Needs Node 22 or newer and bash.
 
 Without Node, run the installer script directly. Sets up every tool it finds, or only the ones you name after `install`:
 
@@ -125,6 +125,30 @@ OpenCode installs the repository as a plugin and adds it to `plugins` in `~/.con
 
 OpenCode doesn't get the `poteto-agent` and `comment-sicko` agents. p3stack spawns its subagents through T3 Code's `delegate_task`, not through a provider's own agents. If you keep a skill with the same name in `~/.agents/skills/` or `~/.claude/skills/`, OpenCode uses your copy.
 
+### Antigravity
+
+T3 Code runs Antigravity through its `agy` CLI. Turn on the Antigravity provider in T3 Code's Settings > Providers.
+
+`agy plugin install` takes a folder and copies it into `~/.gemini/config/plugins/`, so clone the repository and install both plugins from the clone:
+
+```shell
+git clone https://github.com/sandwichlegend/p3stack.git ~/.p3stack/repo
+agy plugin install ~/.p3stack/repo/p3stack
+agy plugin install ~/.p3stack/repo/team-kit
+```
+
+T3 Code doesn't run Antigravity on `~/.gemini`. It gives each Antigravity provider a private profile in `~/.t3/userdata/providers/antigravity/`, and links in your skills there but not your plugins. So copy both plugins into each profile too. A profile appears once T3 Code has started Antigravity, so start one Antigravity thread first.
+
+```shell
+for profile in ~/.t3/userdata/providers/antigravity/*/; do
+  mkdir -p "$profile/config/plugins"
+  rm -rf "$profile/config/plugins/p3stack" "$profile/config/plugins/p3stack-team-kit"
+  cp -R ~/.gemini/config/plugins/p3stack ~/.gemini/config/plugins/p3stack-team-kit "$profile/config/plugins/"
+done
+```
+
+The installer does both steps, and `p3stack update` copies into profiles T3 Code made since. T3 Code's Antigravity threads then get the startup hook, which Antigravity reads from `hooks.json` at the plugin root.
+
 ### Then
 
 Run `/setup-pstack` once in any T3 Code thread. Reads the models T3 Code can run and writes `~/.p3stack/models.md`.
@@ -178,6 +202,16 @@ opencode plugin update github:sandwichlegend/p3stack
 
 Then use Refresh provider status in T3 Code's Settings > Providers.
 
+Antigravity:
+
+```shell
+git -C ~/.p3stack/repo pull
+agy plugin install ~/.p3stack/repo/p3stack
+agy plugin install ~/.p3stack/repo/team-kit
+```
+
+Then copy both into each T3 Code profile again, as in the install steps.
+
 ## Uninstall
 
 ```shell
@@ -186,7 +220,7 @@ p3stack uninstall
 
 Or, without Node, `curl -fsSL https://raw.githubusercontent.com/sandwichlegend/p3stack/main/install.sh | bash -s -- uninstall`.
 
-Removes the plugins and the Cursor copies. To remove the CLI afterward, run `pnpm remove -g p3stack`. Leaves `CLAUDE_CODE_ENABLE_TODO_TOOLS` in your Claude settings, because it can't tell whether you set it yourself, and prints where to delete it. Deletes your Codex `hooks.json` only when the file holds nothing but the p3stack hook it wrote. If you have other hooks there, prints a prompt for your agent to remove just the p3stack entry.
+Removes the plugins, the Cursor copies, and the clone they came from. To remove the CLI afterward, run `pnpm remove -g p3stack`. Leaves `CLAUDE_CODE_ENABLE_TODO_TOOLS` in your Claude settings, because it can't tell whether you set it yourself, and prints where to delete it. Deletes your Codex `hooks.json` only when the file holds nothing but the p3stack hook it wrote. If you have other hooks there, prints a prompt for your agent to remove just the p3stack entry.
 
 By hand, Claude Code:
 
@@ -220,7 +254,15 @@ OpenCode:
 opencode plugin remove github:sandwichlegend/p3stack
 ```
 
-Your model choices and run files stay in `~/.p3stack/`. The installer's uninstall removes the Cursor copy in `~/.p3stack/repo`, and by hand you can delete it too. Delete `~/.p3stack/` to remove everything.
+Antigravity:
+
+```shell
+agy plugin uninstall p3stack
+agy plugin uninstall p3stack-team-kit
+rm -rf ~/.t3/userdata/providers/antigravity/*/config/plugins/p3stack*
+```
+
+Your model choices and run files stay in `~/.p3stack/`. The installer's uninstall removes the clone in `~/.p3stack/repo` that Cursor and Antigravity install from, and by hand you can delete it too. Delete `~/.p3stack/` to remove everything.
 
 ## What changed from pstack
 
@@ -233,7 +275,7 @@ The skills say the T3 Code thing directly. There is no translation layer.
 | Cloud agents, one VM each | `isolation: "worktree"` on this machine, capped by `max parallel writers` |
 | `/loop` | T3 Code wakes: task completion, `watch_pull_request`, and `schedule_task` heartbeats |
 | `agent-transcripts/` | `t3_thread_list`, `t3_thread_search`, and `t3_thread_read` |
-| Custom Mode | A SessionStart hook in Claude Code and Codex, and a plugin hook that adds the same text to OpenCode's system prompt |
+| Custom Mode | A SessionStart hook in Claude Code, Codex, and Antigravity, and a plugin hook that adds the same text to OpenCode's system prompt |
 | Grok Bot webhook routines in `/make-bot-ui` | `schedule_task` webhook tasks |
 | Benny, on Cursor Automations and Slack | Removed. Build automation lines from `schedule_task` |
 | `cursor-team-kit` | `p3stack-team-kit`, with `control-ui` driving T3 Code's browser preview |
