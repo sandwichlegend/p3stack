@@ -9,6 +9,7 @@ const tools = {
   codex: "Codex",
   cursor: "Cursor",
   opencode: "OpenCode",
+  antigravity: "Antigravity",
 }
 const actions = ["install", "update", "uninstall"]
 
@@ -19,7 +20,7 @@ const installer = [new URL("../install.sh", import.meta.url), new URL("../../ins
 
 const usage = `Install, update, or remove p3stack in the AI coding tools T3 Code runs.
 
-Usage: p3stack [install|update|uninstall] [--all | --tools claude,codex,cursor,opencode]
+Usage: p3stack [install|update|uninstall] [--all | --tools claude,codex,cursor,opencode,antigravity]
 
   install    Add p3stack to the tools you pick (default)
   update     Pull the latest p3stack into the tools you pick
@@ -193,7 +194,7 @@ if (!picked) {
   const found = detect()
   const missing = Object.keys(tools).filter((tool) => !found.includes(tool))
   if (!found.length) {
-    console.error("p3stack: none of Claude Code, Codex, Cursor, or OpenCode was found on this machine.")
+    console.error("p3stack: none of Claude Code, Codex, Cursor, OpenCode, or Antigravity was found on this machine.")
     process.exit(1)
   }
   if (missing.length) console.log(`Not found, so not listed: ${missing.map((tool) => tools[tool]).join(", ")}\n`)
