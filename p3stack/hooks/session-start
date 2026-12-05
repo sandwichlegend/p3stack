@@ -3,4 +3,16 @@ set -euo pipefail
 hooks_dir=$(cd "${BASH_SOURCE[0]%/*}" && pwd)
 root=${hooks_dir%/hooks}
 context=$(<"$hooks_dir/session-start-context.md")
-printf '%s\n' "${context//@P3STACK_ROOT@/$root}"
+context=${context//@P3STACK_ROOT@/$root}
+if [[ ${1:-} != --antigravity ]]; then
+  printf '%s\n' "$context"
+  exit
+fi
+# Antigravity reads a SessionStart hook's stdout as JSON and injects each step into the new conversation.
+bs='\' quote='"'
+context=${context//"$bs"/"$bs$bs"}
+context=${context//"$quote"/"$bs$quote"}
+context=${context//$'\t'/"$bs"t}
+context=${context//$'\r'/"$bs"r}
+context=${context//$'\n'/"$bs"n}
+printf '{"injectSteps":[{"systemMessage":{"systemMessage":"%s"}}]}\n' "$context"

@@ -9,15 +9,17 @@ todo_tools=CLAUDE_CODE_ENABLE_TODO_TOOLS
 codex_home=${CODEX_HOME:-$HOME/.codex}
 codex_hooks=$codex_home/hooks.json
 cursor_local=$HOME/.cursor/plugins/local
-cursor_clone=$HOME/.p3stack/repo
+clone=$HOME/.p3stack/repo
+agy_plugins=$HOME/.gemini/config/plugins
+t3_agy_profiles=${T3CODE_HOME:-$HOME/.t3}/userdata/providers/antigravity
 opencode_spec=github:$repo
-tool_names="claude codex cursor opencode"
+tool_names="claude codex cursor opencode antigravity"
 agent_tasks=()
 trust_codex_hook=0
 
 usage() {
   cat <<EOF
-Install p3stack into the AI coding tools T3 Code runs: Claude Code, Codex, Cursor, and OpenCode.
+Install p3stack into the AI coding tools T3 Code runs: Claude Code, Codex, Cursor, OpenCode, and Antigravity.
 
 Usage: install.sh [install|update|uninstall] [tool...]
        install.sh detect
@@ -64,6 +66,7 @@ claude_found() { has claude; }
 codex_found() { has codex; }
 cursor_found() { has cursor-agent || has cursor || [[ -d $HOME/.cursor ]]; }
 opencode_found() { has opencode; }
+antigravity_found() { has agy; }
 
 claude_settings_enable() {
   python3 -I - "$claude_settings" "$todo_tools" <<'EOF'
@@ -306,22 +309,26 @@ codex_uninstall() {
   fi
 }
 
-cursor_install() {
-  has git || { warn "git is required for Cursor"; return 1; }
-  if [[ -d $cursor_clone/.git ]]; then
-    run git -C "$cursor_clone" pull --ff-only --quiet || return 1
+clone_sync() {
+  has git || { warn "git is required for $1"; return 1; }
+  if [[ -d $clone/.git ]]; then
+    run git -C "$clone" pull --ff-only --quiet || return 1
   else
-    mkdir -p "$(dirname "$cursor_clone")"
-    run git clone --quiet "https://github.com/$repo.git" "$cursor_clone" || return 1
+    mkdir -p "$(dirname "$clone")"
+    run git clone --quiet "https://github.com/$repo.git" "$clone" || return 1
   fi
-  if [[ ! -d $cursor_clone/p3stack || ! -d $cursor_clone/team-kit ]]; then
-    warn "$cursor_clone is missing p3stack/ or team-kit/, so the Cursor copies were left as they are"
+  if [[ ! -d $clone/p3stack || ! -d $clone/team-kit ]]; then
+    warn "$clone is missing p3stack/ or team-kit/, so the $1 copies were left as they are"
     return 1
   fi
+}
+
+cursor_install() {
+  clone_sync Cursor || return 1
   mkdir -p "$cursor_local"
   rm -rf "$cursor_local/p3stack" "$cursor_local/p3stack-team-kit"
-  run cp -R "$cursor_clone/p3stack" "$cursor_local/p3stack" || return 1
-  run cp -R "$cursor_clone/team-kit" "$cursor_local/p3stack-team-kit" || return 1
+  run cp -R "$clone/p3stack" "$cursor_local/p3stack" || return 1
+  run cp -R "$clone/team-kit" "$cursor_local/p3stack-team-kit" || return 1
   if [[ -d $HOME/.cursor/plugins/cache/cursor-public/pstack ]]; then
     warn "Cursor's own pstack plugin is installed. Turn it off in Cursor's Customize panel so threads don't pick its Cursor-only skills."
   fi
@@ -330,30 +337,51 @@ cursor_install() {
 cursor_update() { cursor_install; }
 
 cursor_uninstall() {
-  say "removing $cursor_local/p3stack, $cursor_local/p3stack-team-kit, and $cursor_clone"
-  rm -rf "$cursor_local/p3stack" "$cursor_local/p3stack-team-kit" "$cursor_clone"
+  say "removing $cursor_local/p3stack, $cursor_local/p3stack-team-kit, and $clone"
+  rm -rf "$cursor_local/p3stack" "$cursor_local/p3stack-team-kit" "$clone"
 }
 
-opencode_v2() {
-  local version
-  version=$(query opencode --version) || return 1
-  if [[ ! $version =~ v?([0-9]+)\. ]] || ((BASH_REMATCH[1] < 2)); then
-    warn "p3stack needs OpenCode V2, and this is ${version:-an unknown version}. Install @opencode/cli to upgrade."
-    return 1
+# T3 Code runs agy with GEMINI_HOME set to a private profile that links in ~/.gemini's skills but not its plugins.
+# agy plugin ignores GEMINI_HOME, so the installed plugins are copied into each profile.
+t3_agy_profiles() {
+  local profile
+  for profile in "$t3_agy_profiles"/*/; do
+    [[ -d $profile/config ]] && printf '%s\n' "${profile%/}"
+  done
+}
+
+antigravity_install() {
+  clone_sync Antigravity || return 1
+  run agy plugin install "$clone/p3stack" || return 1
+  run agy plugin install "$clone/team-kit" || return 1
+  local profile found=0
+  while IFS= read -r profile; do
+    found=1
+    mkdir -p "$profile/config/plugins"
+    for plugin in "${plugins[@]}"; do
+      rm -rf "$profile/config/plugins/$plugin"
+      run cp -R "$agy_plugins/$plugin" "$profile/config/plugins/$plugin" || return 1
+    done
+  done < <(t3_agy_profiles)
+  ((found)) || say "T3 Code hasn't started Antigravity yet, so no T3 Code profile got p3stack. Start one Antigravity thread in T3 Code, then run p3stack update."
+}
+
+antigravity_update() { antigravity_install; }
+
+antigravity_uninstall() {
+  for plugin in "${plugins[@]}"; do
+    run agy plugin uninstall "$plugin" || return 1
+  done
+  local profile
+  while IFS= read -r profile; do
+    say "removing p3stack from $profile"
+    rm -rf "$profile/config/plugins/p3stack" "$profile/config/plugins/p3stack-team-kit"
+  done < <(t3_agy_profiles)
+  if [[ ! -d $cursor_local/p3stack ]]; then
+    say "removing $clone"
+    rm -rf "$clone"
   fi
 }
-
-opencode_install() {
-  opencode_v2 || return 1
-  run opencode plugin add "$opencode_spec"
-}
-
-opencode_update() {
-  opencode_install || return 1
-  run opencode plugin update "$opencode_spec"
-}
-
-opencode_uninstall() { run opencode plugin remove "$opencode_spec"; }
 
 finish() {
   local action=$1 done_tools=$2 failed=$3
@@ -367,6 +395,7 @@ finish() {
     if [[ $done_tools == *opencode* ]]; then
       say "For OpenCode, use Refresh provider status in T3 Code's Settings > Providers. OpenCode can keep its old config for about 30 seconds, so refresh again if p3stack's skills don't show."
     fi
+    [[ $done_tools == *antigravity* ]] && say "For Antigravity, turn on the Antigravity provider in T3 Code's Settings > Providers."
   fi
   for tool in $failed; do
     ask_agent "Finish the p3stack $action for $tool. The steps are in the $action section of https://github.com/sandwichlegend/p3stack#readme. The installer's output above shows where it stopped."
@@ -425,7 +454,7 @@ main() {
     if [[ $# -gt 0 ]]; then
       say "None of the tools you named was found on this machine:$skipped."
     else
-      say "None of Claude Code, Codex, Cursor, or OpenCode was found on this machine."
+      say "None of Claude Code, Codex, Cursor, OpenCode, or Antigravity was found on this machine."
     fi
     exit 1
   fi

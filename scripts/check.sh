@@ -80,6 +80,11 @@ out=$("$hook") || fail "$hook exited nonzero"
 [[ "$out" != *@P3STACK_ROOT@* ]] || fail "$hook left @P3STACK_ROOT@ unexpanded"
 mode=$(grep -oE '[^`]*/skills/poteto-mode/SKILL\.md' <<<"$out" | head -1)
 [[ -f "$mode" ]] || fail "$hook points at a missing file: $mode"
+# Antigravity reads hooks.json at the plugin root and parses the hook's stdout as JSON.
+python3 -m json.tool p3stack/hooks.json >/dev/null 2>&1 || fail "p3stack/hooks.json is missing or not valid JSON"
+injected=$(cd p3stack && ./hooks/session-start --antigravity | python3 -c 'import json,sys; print(json.load(sys.stdin)["injectSteps"][0]["systemMessage"]["systemMessage"])') ||
+  fail "$hook --antigravity didn't print the injectSteps JSON Antigravity reads"
+[[ "$injected" == "$out" ]] || fail "$hook --antigravity injects different text from $hook"
 
 # The Agent Skills spec requires a skill's name to match its folder. Claude Code lists a skill by its name, so one that breaks the rule can't run.
 skill_names=$(git ls-files -z -- ':(glob)p3stack/skills/*/SKILL.md' ':(glob)team-kit/skills/*/SKILL.md' | python3 -c '

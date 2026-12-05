@@ -1,0 +1,11 @@
+{
+  "p3stack": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/session-start --antigravity",
+        "timeout": 10
+      }
+    ]
+  }
+}
