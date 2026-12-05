@@ -1,6 +1,6 @@
 {
   "name": "p3stack",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Install and update p3stack in Claude Code, Codex, Cursor, OpenCode, and Antigravity for T3 Code",
   "license": "MIT",
   "repository": {

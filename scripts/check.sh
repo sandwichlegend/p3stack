@@ -173,5 +173,12 @@ These files have no reason in the body:$unexplained"
   fi
 fi
 
+# npm ships cli/ with a copy of install.sh, so a change to either reaches users only through a new published version.
+if [[ -n "$(git diff --name-only "$base" HEAD -- install.sh cli/bin)" ]]; then
+  version_of() { python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["version"])'; }
+  [[ "$(git show "$base:cli/package.json" | version_of)" != "$(version_of <cli/package.json)" ]] ||
+    fail "install.sh or cli/bin changed, so bump the version in cli/package.json. npm users run the published copy."
+fi
+
 left=$(grep -c . <<<"$listed" || true)
 echo "p3stack checks pass ($left files left to port)"
