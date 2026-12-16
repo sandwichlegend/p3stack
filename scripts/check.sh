@@ -36,7 +36,7 @@ if [[ "${1:-}" == "--terms" ]]; then
   exit 0
 fi
 
-for f in scripts/subtrees.txt scripts/removed.txt scripts/unported.txt scripts/ported.txt; do
+for f in scripts/subtrees.txt scripts/removed.txt scripts/unported.txt scripts/ported.txt scripts/kept.txt; do
   git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || fail "$f is not committed"
 done
 
@@ -116,6 +116,14 @@ while read -r there blob here what || [[ -n "$there" ]]; do
   [[ "$blob" =~ ^[0-9a-f]{40}$ && -f "$here" && -n "$what" ]] ||
     fail "scripts/ported.txt line for $there needs an upstream path, a 40-character blob hash, a p3stack file that exists, and what that file ports"
 done <scripts/ported.txt
+
+while IFS=$'\t' read -r file text || [[ -n "$file" ]]; do
+  [[ -z "$file" || "$file" == \#* ]] && continue
+  [[ -n "$text" ]] || fail "scripts/kept.txt line for $file needs a tab and the text to keep"
+  grep -qF -- "$text" "$file" 2>/dev/null ||
+    fail "$file lost text that p3stack changed from upstream on purpose. Put it back, keeping any other upstream change around it:
+  $text"
+done <scripts/kept.txt
 
 command -v node >/dev/null || fail "node is required to check the docs"
 if ! docs=$(node scripts/check-docs.mjs); then

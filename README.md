@@ -290,6 +290,7 @@ The [Subagents section of poteto-mode](./p3stack/skills/poteto-mode/SKILL.md#sub
 - `scripts/subtrees.txt` maps each folder here to its upstream folder.
 - `scripts/removed.txt` lists upstream paths p3stack deletes.
 - `scripts/unported.txt` lists files that still use Cursor-only mechanics. Empty after the port.
+- `scripts/kept.txt` lists text p3stack changed from upstream on purpose. `scripts/check.sh` fails if a sync drops it.
 - `scripts/ported.txt` lists upstream files outside the synced folders that p3stack copies, with the blob hash each copy matches and the part it ports.
 - `scripts/check-docs.mjs` is upstream's docs check, pointed at `p3stack/`. Fails when `p3stack/README.md` or the guide drifts from the tree: a skill, playbook, or agent left out, a wrong count, a broken link or anchor, or a model setup-pstack doesn't use.
 

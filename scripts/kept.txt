@@ -1,0 +1,3 @@
+# p3stack file, a tab, then text p3stack changed from upstream on purpose. scripts/check.sh fails when the file no longer holds that text, so an upstream sync can't drop it.
+p3stack/skills/poteto-mode/worker.md	Follow the repo's AGENTS.md or CLAUDE.md on draft vs ready PRs; when neither says, open ready for review rather than as a draft.
+p3stack/skills/poteto-mode/playbooks/opening-a-pr.md	Follow the repo's `AGENTS.md` or `CLAUDE.md` on draft vs ready PRs; when neither says, open PRs ready
